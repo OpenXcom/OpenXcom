@@ -79,6 +79,11 @@ private:
 	int _turnLimit, _cheatTurn;
 	ChronoTrigger _chronoTrigger;
 	bool _beforeGame;
+	bool _hotseat;
+	int _hotseatPlayer;
+	BattleUnit *_hotseatSelectedUnit;
+	/// Trades the roles of the two hot-seat players.
+	void switchHotseatSides();
 	/// Selects a soldier.
 	BattleUnit *selectPlayerUnit(int dir, bool checkReselect = false, bool setReselect = false, bool checkInventory = false);
 public:
@@ -171,6 +176,14 @@ public:
 	int getTurn() const;
 	/// Ends the turn.
 	void endTurn();
+	/// Turns the battle into a two-player hot-seat match.
+	void setHotseat(bool hotseat);
+	/// Is this a two-player hot-seat match?
+	bool isHotseat() const;
+	/// Gets the hot-seat player taking the turn (0 = X-COM, 1 = aliens).
+	int getHotseatPlayer() const;
+	/// Puts every unit back on its real side.
+	void restoreHotseatSides();
 	/// Sets debug mode.
 	void setDebugMode();
 	/// Gets debug mode.

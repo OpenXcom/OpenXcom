@@ -26,6 +26,7 @@
 #include "../Mod/RuleItem.h"
 #include "../Engine/LocalizedText.h"
 #include "../Interface/TextButton.h"
+#include "../Interface/ToggleTextButton.h"
 #include "../Interface/Window.h"
 #include "../Interface/Text.h"
 #include "../Interface/ComboBox.h"
@@ -96,9 +97,10 @@ NewBattleState::NewBattleState() : _craft(0)
 	_txtAlienTech = new Text(120, 9, 178, 143);
 	_slrAlienTech = new Slider(120, 16, 178, 153);
 
-	_btnOk = new TextButton(100, 16, 8, 176);
-	_btnCancel = new TextButton(100, 16, 110, 176);
-	_btnRandom = new TextButton(100, 16, 212, 176);
+	_btnOk = new TextButton(74, 16, 8, 176);
+	_btnCancel = new TextButton(74, 16, 84, 176);
+	_btnRandom = new TextButton(74, 16, 160, 176);
+	_btnHotseat = new ToggleTextButton(76, 16, 236, 176);
 
 	// Set palette
 	setInterface("newBattleMenu");
@@ -127,6 +129,7 @@ NewBattleState::NewBattleState() : _craft(0)
 	add(_btnOk, "button2", "newBattleMenu");
 	add(_btnCancel, "button2", "newBattleMenu");
 	add(_btnRandom, "button2", "newBattleMenu");
+	add(_btnHotseat, "button2", "newBattleMenu");
 
 	add(_cbxTerrain, "button1", "newBattleMenu");
 	add(_cbxAlienRace, "button1", "newBattleMenu");
@@ -217,6 +220,8 @@ NewBattleState::NewBattleState() : _craft(0)
 	_btnEquip->onMouseClick((ActionHandler)&NewBattleState::btnEquipClick);
 
 	_btnRandom->setText(tr("STR_RANDOMIZE"));
+
+	_btnHotseat->setText(tr("STR_HOTSEAT"));
 	_btnRandom->onMouseClick((ActionHandler)&NewBattleState::btnRandomClick);
 
 	_btnOk->setText(tr("STR_OK"));
@@ -277,6 +282,7 @@ void NewBattleState::load(const std::string &filename)
 			_cbxAlienRace->setSelected(std::min(doc["alienRace"].as<size_t>(0), _alienRaces.size() - 1));
 			_cbxDifficulty->setSelected(doc["difficulty"].as<size_t>(0));
 			_slrAlienTech->setValue(doc["alienTech"].as<size_t>(0));
+			_btnHotseat->setPressed(doc["hotseat"].as<bool>(false));
 
 			if (doc["base"])
 			{
@@ -364,6 +370,7 @@ void NewBattleState::save(const std::string &filename)
 	node["alienRace"] = _cbxAlienRace->getSelected();
 	node["difficulty"] = _cbxDifficulty->getSelected();
 	node["alienTech"] = _slrAlienTech->getValue();
+	node["hotseat"] = _btnHotseat->getPressed();
 	node["base"] = _game->getSavedGame()->getBases()->front()->save();
 	out << node;
 
@@ -472,6 +479,8 @@ void NewBattleState::btnOkClick(Action *)
 	SavedBattleGame *bgame = new SavedBattleGame();
 	_game->getSavedGame()->setBattleGame(bgame);
 	bgame->setMissionType(_missionTypes[_cbxMission->getSelected()]);
+	// two players on one computer: the second one controls the aliens
+	bgame->setHotseat(_btnHotseat->getPressed());
 	BattlescapeGenerator bgen = BattlescapeGenerator(_game);
 	Base *base = 0;
 

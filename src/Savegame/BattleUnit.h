@@ -393,6 +393,8 @@ public:
 	std::string getActiveHand() const;
 	/// Convert's unit to a faction
 	void convertToFaction(UnitFaction f);
+	/// Moves the unit to the other side when hot-seat players trade places.
+	void switchHotseatSide();
 	/// Set health to 0
 	void kill();
 	/// Set health to 0 and set status dead

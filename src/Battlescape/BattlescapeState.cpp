@@ -2021,6 +2021,23 @@ void BattlescapeState::finishBattle(bool abort, int inExitArea)
 	{
 		_game->getMod()->getSoundByDepth(0, _save->getAmbientSound())->stopLoop();
 	}
+	if (_save->isHotseat())
+	{
+		// the battle is scored from the X-COM point of view
+		bool alienPlayer = (_save->getHotseatPlayer() == 1);
+		_save->restoreHotseatSides();
+		if (abort && alienPlayer)
+		{
+			// the alien player gave up, so X-COM wins
+			abort = false;
+			_save->setAborted(false);
+		}
+		if (!abort)
+		{
+			int liveAliens = 0;
+			_battleGame->tallyUnits(liveAliens, inExitArea);
+		}
+	}
 	AlienDeployment *ruleDeploy = _game->getMod()->getDeployment(_save->getMissionType());
 	if (!ruleDeploy)
 	{

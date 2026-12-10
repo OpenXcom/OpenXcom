@@ -25,6 +25,7 @@ namespace OpenXcom
 {
 
 class TextButton;
+class ToggleTextButton;
 class Window;
 class Text;
 class ComboBox;
@@ -47,6 +48,7 @@ private:
 	ComboBox *_cbxMission, *_cbxCraft, *_cbxTerrain, *_cbxDifficulty, *_cbxAlienRace;
 	Slider *_slrDarkness, *_slrAlienTech, *_slrDepth;
 	TextButton *_btnOk, *_btnCancel, *_btnEquip, *_btnRandom;
+	ToggleTextButton *_btnHotseat;
 	std::vector<std::string> _missionTypes, _terrainTypes, _alienRaces, _crafts;
 	Craft *_craft;
 public:

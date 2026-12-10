@@ -1325,6 +1325,8 @@ void DebriefingState::prepareDebriefing()
 		playersSurvived = 0; // assuming you aborted and left everyone behind
 		success = false;
 	}
+	bool hotseat = battle->isHotseat();
+	bool xcomWon = (!aborted || success) && playersSurvived > 0;
 	if ((!aborted || success) && playersSurvived > 0) 	// RECOVER UFO : run through all tiles to recover UFO components and items
 	{
 		if (target == "STR_BASE")
@@ -1440,6 +1442,11 @@ void DebriefingState::prepareDebriefing()
 					recoverItems(battle->getTiles()[i]->getInventory(), base);
 			}
 		}
+	}
+
+	if (hotseat)
+	{
+		_txtTitle->setText(tr("STR_HOTSEAT_PLAYER_WINS").arg(xcomWon ? 1 : 2));
 	}
 
 	// recover all our goodies

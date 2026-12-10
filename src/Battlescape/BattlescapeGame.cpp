@@ -154,7 +154,7 @@ void BattlescapeGame::think()
  */
 void BattlescapeGame::init()
 {
-	if (_save->getSide() == FACTION_PLAYER && _save->getTurn() > 1)
+	if (_save->getSide() == FACTION_PLAYER && (_save->getTurn() > 1 || _save->getHotseatPlayer() == 1))
 	{
 		_playerPanicHandled = false;
 	}

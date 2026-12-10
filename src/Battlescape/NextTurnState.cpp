@@ -112,7 +112,14 @@ NextTurnState::NextTurnState(SavedBattleGame *battleGame, BattlescapeState *stat
 	_txtSide->setBig();
 	_txtSide->setAlign(ALIGN_CENTER);
 	_txtSide->setHighContrast(true);
-	_txtSide->setText(tr("STR_SIDE").arg(tr((_battleGame->getSide() == FACTION_PLAYER ? "STR_XCOM" : "STR_ALIENS"))));
+	if (_battleGame->isHotseat())
+	{
+		_txtSide->setText(tr("STR_HOTSEAT_PLAYER").arg(_battleGame->getHotseatPlayer() + 1));
+	}
+	else
+	{
+		_txtSide->setText(tr("STR_SIDE").arg(tr((_battleGame->getSide() == FACTION_PLAYER ? "STR_XCOM" : "STR_ALIENS"))));
+	}
 
 
 	_txtMessage->setBig();
@@ -122,7 +129,8 @@ NextTurnState::NextTurnState(SavedBattleGame *battleGame, BattlescapeState *stat
 
 	_state->clearMouseScrollingState();
 
-	if (Options::skipNextTurnScreen)
+	// in a hot-seat match the screen hides the map while the players trade places
+	if (Options::skipNextTurnScreen && !_battleGame->isHotseat())
 	{
 		_timer = new Timer(NEXT_TURN_DELAY);
 		_timer->onTimer((StateHandler)&NextTurnState::close);

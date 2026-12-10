@@ -63,6 +63,7 @@ protected:
 	int _mapDataSetID[4];
 	int _currentFrame[4];
 	bool _discovered[3];
+	bool _discoveredOther[3];
 	int _light[LIGHTLAYERS], _lastLight[LIGHTLAYERS];
 	int _smoke;
 	int _fire;
@@ -151,6 +152,8 @@ public:
 	void setDiscovered(bool flag, int part);
 	/// Gets the black fog of war status of this tile.
 	bool isDiscovered(int part) const;
+	/// Swaps the fog of war with the one kept for the other hot-seat player.
+	void swapDiscovered();
 	/// Reset light to zero for this tile.
 	void resetLight(int layer);
 	/// Add light to this tile.

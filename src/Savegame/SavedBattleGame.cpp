@@ -49,7 +49,8 @@ namespace OpenXcom
  */
 SavedBattleGame::SavedBattleGame() : _battleState(0), _mapsize_x(0), _mapsize_y(0), _mapsize_z(0), _selectedUnit(0), _lastSelectedUnit(0), _pathfinding(0), _tileEngine(0), _globalShade(0),
 	_side(FACTION_PLAYER), _turn(1), _debugMode(false), _aborted(false), _itemId(0), _objectiveType(-1), _objectivesDestroyed(0), _objectivesNeeded(0), _unitsFalling(false), _cheating(false),
-	_tuReserved(BA_NONE), _kneelReserved(false), _depth(0), _ambience(-1), _ambientVolume(0.5), _turnLimit(0), _cheatTurn(20), _chronoTrigger(FORCE_LOSE), _beforeGame(true)
+	_tuReserved(BA_NONE), _kneelReserved(false), _depth(0), _ambience(-1), _ambientVolume(0.5), _turnLimit(0), _cheatTurn(20), _chronoTrigger(FORCE_LOSE), _beforeGame(true),
+	_hotseat(false), _hotseatPlayer(0), _hotseatSelectedUnit(0)
 {
 	_tileSearch.resize(11*11);
 	for (int i = 0; i < 121; ++i)
@@ -344,6 +345,25 @@ void SavedBattleGame::load(const YAML::Node &node, Mod *mod, SavedGame* savedGam
 	_turnLimit = node["turnLimit"].as<int>(_turnLimit);
 	_chronoTrigger = ChronoTrigger(node["chronoTrigger"].as<int>(_chronoTrigger));
 	_cheatTurn = node["cheatTurn"].as<int>(_cheatTurn);
+	_hotseat = node["hotseat"].as<bool>(_hotseat);
+	_hotseatPlayer = _hotseat ? node["hotseatPlayer"].as<int>(_hotseatPlayer) : 0;
+	if (_hotseatPlayer == 1)
+	{
+		// units are saved on their real sides, the second player was taking the turn
+		_selectedUnit = 0;
+		for (std::vector<BattleUnit*>::iterator i = _units.begin(); i != _units.end(); ++i)
+		{
+			(*i)->switchHotseatSide();
+			if ((*i)->getId() == selectedUnit && (*i)->isSelectable(FACTION_PLAYER, false, false))
+			{
+				_selectedUnit = *i;
+			}
+		}
+		if (_selectedUnit == 0)
+		{
+			selectNextPlayerUnit();
+		}
+	}
 }
 
 /**
@@ -451,7 +471,24 @@ YAML::Node SavedBattleGame::save() const
 	}
 	for (std::vector<BattleUnit*>::const_iterator i = _units.begin(); i != _units.end(); ++i)
 	{
-		node["units"].push_back((*i)->save());
+		YAML::Node unit = (*i)->save();
+		if (_hotseatPlayer == 1)
+		{
+			// always save units on their real sides
+			const char *keys[3] = { "faction", "originalFaction", "killedBy" };
+			for (int k = 0; k < 3; ++k)
+			{
+				if (unit[keys[k]])
+				{
+					int faction = unit[keys[k]].as<int>();
+					if (faction == FACTION_PLAYER)
+						unit[keys[k]] = (int)FACTION_HOSTILE;
+					else if (faction == FACTION_HOSTILE)
+						unit[keys[k]] = (int)FACTION_PLAYER;
+				}
+			}
+		}
+		node["units"].push_back(unit);
 	}
 	for (std::vector<BattleItem*>::const_iterator i = _items.begin(); i != _items.end(); ++i)
 	{
@@ -474,6 +511,11 @@ YAML::Node SavedBattleGame::save() const
 	node["turnLimit"] = _turnLimit;
 	node["chronoTrigger"] = int(_chronoTrigger);
 	node["cheatTurn"] = _cheatTurn;
+	if (_hotseat)
+	{
+		node["hotseat"] = _hotseat;
+		node["hotseatPlayer"] = _hotseatPlayer;
+	}
 
 	return node;
 }
@@ -835,7 +877,26 @@ int SavedBattleGame::getTurn() const
  */
 void SavedBattleGame::endTurn()
 {
-	if (_side == FACTION_PLAYER)
+	if (_hotseat)
+	{
+		// the human taking over always plays as FACTION_PLAYER, so the side never changes:
+		// the two teams trade roles instead and no AI turn takes place
+		BattleUnit *previous = _selectedUnit;
+		switchHotseatSides();
+		if (_hotseatPlayer == 0)
+		{
+			// both players have moved, a new round begins
+			prepareNewTurn();
+			_turn++;
+		}
+		_selectedUnit = 0;
+		if (_hotseatSelectedUnit && _hotseatSelectedUnit->isSelectable(FACTION_PLAYER, false, false))
+			_selectedUnit = _hotseatSelectedUnit;
+		else
+			selectNextPlayerUnit();
+		_hotseatSelectedUnit = previous;
+	}
+	else if (_side == FACTION_PLAYER)
 	{
 		if (_selectedUnit && _selectedUnit->getOriginalFaction() == FACTION_PLAYER)
 			_lastSelectedUnit = _selectedUnit;
@@ -918,6 +979,64 @@ void SavedBattleGame::endTurn()
 
 	if (_side != FACTION_PLAYER)
 		selectNextPlayerUnit();
+}
+
+/**
+ * Turns the battle into a two-player hot-seat match:
+ * the second player controls the aliens instead of the AI.
+ * @param hotseat True for a hot-seat match.
+ */
+void SavedBattleGame::setHotseat(bool hotseat)
+{
+	_hotseat = hotseat;
+}
+
+/**
+ * Returns whether this is a two-player hot-seat match.
+ * @return True for a hot-seat match.
+ */
+bool SavedBattleGame::isHotseat() const
+{
+	return _hotseat;
+}
+
+/**
+ * Returns the hot-seat player taking the turn.
+ * @return 0 for the X-COM player, 1 for the alien player.
+ */
+int SavedBattleGame::getHotseatPlayer() const
+{
+	return _hotseatPlayer;
+}
+
+/**
+ * Trades the roles of the two hot-seat players: the units of the player
+ * taking over become FACTION_PLAYER and the opponent's become FACTION_HOSTILE.
+ * Each player also keeps a separate fog of war.
+ */
+void SavedBattleGame::switchHotseatSides()
+{
+	for (std::vector<BattleUnit*>::iterator i = _units.begin(); i != _units.end(); ++i)
+	{
+		(*i)->switchHotseatSide();
+	}
+	for (int i = 0; i < _mapsize_z * _mapsize_y * _mapsize_x; ++i)
+	{
+		_tiles[i]->swapDiscovered();
+	}
+	_hotseatPlayer = 1 - _hotseatPlayer;
+}
+
+/**
+ * Puts every unit back on its real side, so the battle
+ * can be scored from the X-COM point of view.
+ */
+void SavedBattleGame::restoreHotseatSides()
+{
+	if (_hotseatPlayer == 1)
+	{
+		switchHotseatSides();
+	}
 }
 
 /**
@@ -1154,6 +1273,11 @@ BattleUnit *SavedBattleGame::convertUnit(BattleUnit *unit, const SavedGame* save
 	newUnit->setSpecialWeapon(this, mod);
 	getUnits()->push_back(newUnit);
 	newUnit->setAIModule(new AIModule(this, newUnit, 0));
+	if (_hotseatPlayer == 1)
+	{
+		// the alien player is taking the turn, so its units are the player's
+		newUnit->switchHotseatSide();
+	}
 	if (newItem)
 	{
 		BattleItem *bi = new BattleItem(newItem, getCurrentItemId());

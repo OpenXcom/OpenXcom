@@ -2675,6 +2675,25 @@ void BattleUnit::convertToFaction(UnitFaction f)
 }
 
 /**
+ * Trades the player and hostile roles of this unit. In a hot-seat battle
+ * the human taking the turn always plays as FACTION_PLAYER, so every
+ * faction the unit remembers is flipped when the turn is handed over.
+ */
+void BattleUnit::switchHotseatSide()
+{
+	UnitFaction *factions[3] = { &_faction, &_originalFaction, &_killedBy };
+	for (int i = 0; i < 3; ++i)
+	{
+		if (*factions[i] == FACTION_PLAYER)
+			*factions[i] = FACTION_HOSTILE;
+		else if (*factions[i] == FACTION_HOSTILE)
+			*factions[i] = FACTION_PLAYER;
+	}
+	_dontReselect = false;
+	_cacheInvalid = true;
+}
+
+/**
 * Set health to 0 - used when getting killed unconscious.
 */
 void BattleUnit::kill()

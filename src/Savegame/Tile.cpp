@@ -66,6 +66,7 @@ Tile::Tile(Position pos): _smoke(0), _fire(0), _explosive(0), _explosiveType(0),
 	for (int i = 0; i < 3; ++i)
 	{
 		_discovered[i] = false;
+		_discoveredOther[i] = false;
 	}
 }
 
@@ -142,6 +143,9 @@ void Tile::loadBinary(Uint8 *buffer, Tile::SerializationKey& serKey)
 	_discovered[2] = (boolFields & 4) ? true : false;
 	_currentFrame[1] = (boolFields & 8) ? 7 : 0;
 	_currentFrame[2] = (boolFields & 0x10) ? 7 : 0;
+	_discoveredOther[0] = (boolFields & 0x20) ? true : false;
+	_discoveredOther[1] = (boolFields & 0x40) ? true : false;
+	_discoveredOther[2] = (boolFields & 0x80) ? true : false;
 	if (_fire || _smoke)
 	{
 		_animationOffset = std::rand() % 4;
@@ -205,6 +209,8 @@ void Tile::saveBinary(Uint8** buffer) const
 	Uint8 boolFields = (_discovered[0]?1:0) + (_discovered[1]?2:0) + (_discovered[2]?4:0);
 	boolFields |= isUfoDoorOpen(O_WESTWALL) ? 8 : 0; // west
 	boolFields |= isUfoDoorOpen(O_NORTHWALL) ? 0x10 : 0; // north?
+	// fog of war of the other hot-seat player
+	boolFields |= (_discoveredOther[0]?0x20:0) + (_discoveredOther[1]?0x40:0) + (_discoveredOther[2]?0x80:0);
 	serializeInt(buffer, serializationKey.boolFields, boolFields);
 }
 
@@ -413,6 +419,21 @@ void Tile::setDiscovered(bool flag, int part)
 bool Tile::isDiscovered(int part) const
 {
 	return _discovered[part];
+}
+
+/**
+ * Swaps the tile's fog of war with the one kept for the other hot-seat player.
+ */
+void Tile::swapDiscovered()
+{
+	for (int i = 0; i < 3; ++i)
+	{
+		std::swap(_discovered[i], _discoveredOther[i]);
+	}
+	if (_unit != 0)
+	{
+		_unit->setCache(0);
+	}
 }
 
 
